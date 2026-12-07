@@ -1,73 +1,33 @@
 package toni.sodiumoptionsmodcompat;
 
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
-import toni.sodiumoptionsmodcompat.integration.Integrations;
+import toni.sodiumoptionsmodcompat.platform.Platform;
+import toni.sodiumoptionsmodcompat.playtest.PlaytestBoot;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-#if FABRIC
-    import net.fabricmc.api.ClientModInitializer;
-    import net.fabricmc.api.ModInitializer;
+/**
+ * Common entry point. Every loader's entry class (platform/<loader>) calls {@link #init} first, on the client and on
+ * a dedicated server. Keep loader-specific code out of here: ask {@link Platform#get()} for what differs.
+ */
+public final class SodiumOptionsModCompat {
+    public static final String MOD_ID = "sodium_options_mod_compat";
+    public static final String NAME = "Sodium Options Mod Compat";
+    public static final Logger LOG = LoggerFactory.getLogger(NAME);
 
-#endif
-
-#if FORGE
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
-import net.minecraftforge.fml.ModLoadingContext;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
-import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
-#endif
-
-
-#if NEO
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
-import net.neoforged.neoforge.client.gui.ConfigurationScreen;
-import toni.sodiumoptionsmodcompat.integration.Integrations;
-#endif
-
-
-#if FORGELIKE
-@Mod("sodiumoptionsmodcompat")
-#endif
-public class SodiumOptionsModCompat #if FABRIC implements ModInitializer, ClientModInitializer #endif
-{
-    public static final String MODNAME = "Sodium Options Mod Compat";
-    public static final String ID = "sodiumoptionsmodcompat";
-    public static final Logger LOGGER = LogManager.getLogger(MODNAME);
-
-    public SodiumOptionsModCompat(#if NEO IEventBus modEventBus, ModContainer modContainer #endif) {
-        #if FORGE
-        var context = FMLJavaModLoadingContext.get();
-        var modEventBus = context.getModEventBus();
-        #endif
-
-        #if FORGELIKE
-        modEventBus.addListener(this::commonSetup);
-        modEventBus.addListener(this::clientSetup);
-        #endif
+    private SodiumOptionsModCompat() {
     }
 
-
-    #if FABRIC @Override #endif
-    public void onInitialize() {
-
+    public static net.minecraft.resources.Identifier id(String namespace, String path) {
+        //? if >=1.21 {
+        return net.minecraft.resources.Identifier.fromNamespaceAndPath(namespace, path);
+        //?} else {
+        /*return new net.minecraft.resources.Identifier(namespace, path);
+        *///?}
     }
 
-    #if FABRIC @Override #endif
-    public void onInitializeClient() {
-        Integrations.init();
+    public static void init(Platform platform) {
+        Platform.set(platform);
+        PlaytestBoot.init();
+        LOG.info("{} loaded on {}", NAME, platform.loader());
     }
-
-    // Forg event stubs to call the Fabric initialize methods, and set up cloth config screen
-    #if FORGELIKE
-    public void commonSetup(FMLCommonSetupEvent event) { onInitialize(); }
-    public void clientSetup(FMLClientSetupEvent event) { onInitializeClient(); }
-    #endif
 }

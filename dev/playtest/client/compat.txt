@@ -1,0 +1,27 @@
+# The pages of every supported mod in the run were built with all their settings, every setting can be written back
+# and saved, and a mod that "changed" gets a notice or an "unavailable" page instead of a crash
+# (src/.../selftest/CompatChecks). Needs the dev mods. Continuity is only in the Fabric runs.
+
+wait 40
+java mod_loaded
+java compat_ok_if_installed entity_texture_features
+java compat_ok_if_installed entity_model_features
+# The Forge 1.20.1 dev run has none of the mods: their Forge jars have SRG mixin targets without a refmap, which only
+# work in a real install. That run only checks the notice and the "unavailable" page.
+java compat_ok_if_installed dynamic_fps
+java compat_ok_if_installed continuity
+java compat_error minecraft
+java compat_missing sodium_options_mod_compat
+shot 01_in_world
+# what a player sees for a mod that changed (official Sodium only: 1.21.1 and up)
+[>=1.21] java compat_open minecraft
+[>=1.21] wait 20
+[>=1.21] shot 02_unavailable_page
+[>=1.21] java compat_open sodium_options_mod_compat
+[>=1.21] wait 20
+[>=1.21] shot 03_missing_setting_notice
+[>=1.21] java compat_open dynamic_fps
+[>=1.21] wait 20
+[>=1.21] shot 04_dynamic_fps
+[>=1.21] close
+logged director_ran /\[playtest\] finished/
