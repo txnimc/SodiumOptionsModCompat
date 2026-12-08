@@ -1,7 +1,6 @@
 package toni.sodiumoptionsmodcompat;
 
 import toni.sodiumoptionsmodcompat.platform.Platform;
-import toni.sodiumoptionsmodcompat.playtest.PlaytestChecks;
 
 /** Client-only setup, called by each loader's client entry after {@link SodiumOptionsModCompat#init}. Never runs on a dedicated server. */
 public final class SodiumOptionsModCompatClient {
@@ -9,12 +8,22 @@ public final class SodiumOptionsModCompatClient {
     }
 
     public static void init() {
-        // Checks a playtest script can run with `java <name>` (dev/playtest/README.md). Registering is free; they only
-        // run during a playtest. Add one for each feature you want checked from inside the game.
-        PlaytestChecks.register("mod_loaded", () -> PlaytestChecks.result(Platform.get() != null,
-            "platform " + (Platform.get() == null ? "missing" : Platform.get().loader())));
         toni.sodiumoptionsmodcompat.integration.Integrations.registerAll();
-        toni.sodiumoptionsmodcompat.selftest.CompatChecks.register();
+        playtestSetup();
         SodiumOptionsModCompat.LOG.info("{} client ready", SodiumOptionsModCompat.NAME);
+    }
+
+    /**
+     * Playtest runs only (dev/playtest): lets the playtest source set add its test integrations before the pages are
+     * collected. That class is never part of the release jar.
+     */
+    private static void playtestSetup() {
+        if (System.getProperty("comparator.playtest.mod") == null) return;
+        try {
+            Class.forName("toni.sodiumoptionsmodcompat.playtest.CompatChecks").getMethod("setup").invoke(null);
+        } catch (ClassNotFoundException ignored) {
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 }
