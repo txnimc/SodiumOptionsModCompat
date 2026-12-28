@@ -28,10 +28,13 @@ final class EntityFeatures {
 
     static void textures(Kit kit) throws Throwable {
         String mod = "traben.entity_texture_features.ETF";
-        Access.Source<Object> config = config(mod);
+        // the last release for 1.16.5 is ETF 4, which keeps its config object in a static field
+        boolean four = !exists(mod);
+        Access.Source<Object> config = four ? () -> Access.staticField("traben.entity_texture_features.ETFClientCommon", "ETFConfigData") : config(mod);
         if (config.get() == null) throw new IllegalStateException("ETF has no config yet");
-        kit.onSave(() -> Access.call(Access.callStatic(mod, "config"), "saveToFile"));
-        ConfigFields fields = new ConfigFields(kit, ETF, config);
+        kit.onSave(four ? EntityFeatures::saveTexturesFour : () -> Access.call(Access.callStatic(mod, "config"), "saveToFile"));
+        ConfigFields fields = new ConfigFields(kit, ETF, config).notEverywhere("disableVanillaDirectoryVariantTextures", "enableArmorAndTrims",
+            "enableEnchantedTextures", "skinTransparencyMode", "skinTransparencyInExtraPixels", "enableFullBodyWardenTextures");
 
         kit.page("textures", Kit.text("options.sodiumoptionsmodcompat.etf.textures", "Textures"));
         kit.group("random_n_custom");
@@ -54,8 +57,13 @@ final class EntityFeatures {
                 "VANILLA", Kit.text(ETF + "transparent_skins.vanilla", "OFF"),
                 "ETF_SKINS_ONLY", Kit.text(ETF + "transparent_skins.etf", "ETF skins only"),
                 "ALL", Kit.text(ETF + "transparent_skins.all", "All skins")))
-            .toggle("skinTransparencyInExtraPixels", "transparent_skins_extra.title", "Better vanilla skin transparency")
-            .toggle("enableEnemyTeamPlayersSkinFeatures", "enable_enemy_team_players_skin_features.title", "Enemy teams skin features");
+            .toggle("skinTransparencyInExtraPixels", "transparent_skins_extra.title", "Better vanilla skin transparency");
+        if (!fields.has("skinTransparencyMode")) {
+            // what ETF 4 has instead of the transparency mode
+            fields.toggle("skinFeaturesEnableTransparency", "skin_features_enable_transparency.title", "Player skin transparency")
+                .toggle("skinFeaturesEnableFullTransparency", "skin_features_enable_full_transparency.title", "Player skin 100% transparency");
+        }
+        fields.toggle("enableEnemyTeamPlayersSkinFeatures", "enable_enemy_team_players_skin_features.title", "Enemy teams skin features");
         kit.group("blinking");
         fields.toggle("enableBlinking", "blinking_mob_settings.title", "Blinking mob textures")
             .slider("blinkFrequency", "blink_frequency.title", "Blinking frequency", 1, 1024, value -> Component.literal(Integer.toString(value)))
@@ -68,9 +76,25 @@ final class EntityFeatures {
                 "Entity", Kit.text(ETF + "illegal_path_mode.entity", "Entities only"),
                 "All", Kit.text(ETF + "illegal_path_mode.all", "Everything")))
             .toggle("enableFullBodyWardenTextures", "warden.title", "Allow warden glowing textures for full model");
-        kit.toggle("hideconfigbutton", Kit.text("config.entity_features.hide_button", "Hide the settings button"),
-            Kit.text("config.entity_features.hide_button.tooltip", "Hides the Entity Features button on the title screen and in the options."),
+        String hide = four ? ETF : "config.entity_features.";
+        kit.toggle("hideconfigbutton", Kit.text(hide + "hide_button", "Hide the settings button"),
+            Kit.text(hide + "hide_button.tooltip", "Hides the Entity Features button on the title screen and in the options."),
             () -> Access.field(config, null, "hideConfigButton"));
+    }
+
+    private static boolean exists(String className) {
+        try {
+            Class.forName(className);
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+
+    /** The file, and then the loaded textures are looked up again, as after a change on ETF 4's own screen. */
+    private static Object saveTexturesFour() throws Throwable {
+        Access.callStatic("traben.entity_texture_features.utils.ETFUtils2", "saveConfig");
+        return Access.callStatic("traben.entity_texture_features.texture_handlers.ETFManager", "resetInstance");
     }
 
     static void models(Kit kit) throws Throwable {

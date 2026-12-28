@@ -18,6 +18,44 @@ public final class CompatChecks {
         public boolean stillThere = true;
     }
 
+    private static Object field(Object owner, String name) throws ReflectiveOperationException {
+        return Access.findField(owner.getClass(), name).get(owner);
+    }
+
+    /** Opens Sodium's / Embeddium's video settings, which Sodium Options API shows as its own screen. */
+    private static Object openSettings() throws ReflectiveOperationException {
+        var minecraft = net.minecraft.client.Minecraft.getInstance();
+        minecraft.gui.setScreen((net.minecraft.client.gui.screens.Screen) Class.forName("me.jellysquid.mods.sodium.client.gui.SodiumOptionsGUI")
+            .getConstructor(net.minecraft.client.gui.screens.Screen.class).newInstance((Object) null));
+        return minecraft.gui.screen();
+    }
+
+    private static ol1v3.comparator.api.Checks.Result open(String modId) {
+        try {
+            Object screen = openSettings();
+            for (Object mod : (Iterable<?>) field(field(screen, "model"), "mods")) {
+                if (!modId.equals(Access.call(mod, "id"))) continue;
+                Object page = ((java.util.List<?>) Access.call(mod, "pages")).get(0);
+                double top = ((java.util.Map<?, Integer>) field(screen, "pageTops")).get(page);
+                top = Math.min(top, ((Number) Access.call(screen, "maxScroll")).doubleValue());
+                Access.findField(screen.getClass(), "scrollTarget").setDouble(screen, top);
+                Access.findField(screen.getClass(), "scroll").setDouble(screen, top);
+                Access.findField(screen.getClass(), "selected").set(screen, page);
+                return ol1v3.comparator.api.Checks.result(true, "opened");
+            }
+            return ol1v3.comparator.api.Checks.result(false, "no page of " + modId + " in Sodium's settings");
+        } catch (Throwable e) {
+            return ol1v3.comparator.api.Checks.result(false, e.toString());
+        }
+    }
+
+    /** What the other mod has now, for every setting on its pages. */
+    private static java.util.List<Object> values(Integrations.Report report) {
+        java.util.List<Object> values = new java.util.ArrayList<>();
+        for (Access access : report.accesses()) values.add(access.read());
+        return values;
+    }
+
     private static Integrations.Report report(String modId) {
         Integrations.Report report = Integrations.reports().get(modId);
         if (report == null) {
@@ -29,13 +67,12 @@ public final class CompatChecks {
     }
 
     /**
-     * NeoForge stops at a "mods loaded with warnings" screen when a mod in the run has a deprecated metadata entry
-     * (ETF, EMF and Dynamic FPS do), and the playtest would wait there forever: close it like a player would.
+     * Forge stops at a "mods loaded with warnings" screen when a mod in the run has something to warn about, and the
+     * playtest would wait there forever: close it like a player would.
      */
     private static void closeLoadingWarnings() {
         Thread closer = new Thread(() -> {
             try {
-                int onTitle = 0;
                 for (int i = 0; i < 600; i++) {
                     Thread.sleep(500);
                     var minecraft = net.minecraft.client.Minecraft.getInstance();
@@ -47,7 +84,6 @@ public final class CompatChecks {
                             if (minecraft.gui.screen() == screen) screen.onClose();
                         });
                     }
-                    // after that screen NeoForge goes to the title screen without the quick-play world: open it
                 }
             } catch (InterruptedException ignored) {
                 // the game is closing
@@ -119,28 +155,43 @@ public final class CompatChecks {
                 report == null ? "no pages" : "error: " + report.error());
         });
 
-        // java compat_open minecraft  -> Sodium's settings screen on that mod's first page, for a screenshot (Sodium 0.6+)
-        ol1v3.comparator.api.Checks.registerWithArgument("compat_open", arg -> {
+        // java compat_open minecraft  -> the settings screen on that mod's first page, for a screenshot
+        ol1v3.comparator.api.Checks.registerWithArgument("compat_open", arg -> open(arg.trim()));
+
+        // java compat_open_if_installed continuity  -> the same, and fine when the mod is not in this run
+        ol1v3.comparator.api.Checks.registerWithArgument("compat_open_if_installed", arg -> {
+            if (!toni.sodiumoptionsmodcompat.platform.Platform.get().isModLoaded(arg.trim())) return ol1v3.comparator.api.Checks.result(true, arg.trim() + " is not installed");
+            return open(arg.trim());
+        });
+
+        // java compat_change dynamic_fps uncap_menu_frame_rate  -> ticks that box on the settings screen and applies: the
+        // other mod has the new value, and only that one changed; then the same back
+        ol1v3.comparator.api.Checks.registerWithArgument("compat_change", arg -> {
+            String[] w = arg.trim().split("\\s+");
+            if (!toni.sodiumoptionsmodcompat.platform.Platform.get().isModLoaded(w[0])) return ol1v3.comparator.api.Checks.result(true, w[0] + " is not installed");
             try {
-                Class<?> manager = Class.forName("net.caffeinemc.mods.sodium.client.config.ConfigManager");
-                Object config = manager.getField("CONFIG").get(null);
-                config.getClass().getMethod("resetAllOptionsFromBindings").invoke(config);
-                Class<?> optionPage = Class.forName("net.caffeinemc.mods.sodium.client.config.structure.OptionPage");
-                for (Object mod : (Iterable<?>) config.getClass().getMethod("getModOptions").invoke(config)) {
-                    if (!arg.trim().equals(mod.getClass().getMethod("configId").invoke(mod))) continue;
-                    for (Object page : (Iterable<?>) mod.getClass().getMethod("pages").invoke(mod)) {
-                        if (!optionPage.isInstance(page)) continue;
-                        Class<?> screens = Class.forName("net.caffeinemc.mods.sodium.client.gui.VideoSettingsScreen");
-                        for (var method : screens.getMethods()) {
-                            if (!method.getName().equals("createScreen") || method.getParameterCount() != 2) continue;
-                            var minecraft = net.minecraft.client.Minecraft.getInstance();
-                            minecraft.gui.setScreen((net.minecraft.client.gui.screens.Screen) method.invoke(null, null, page));
-                            return ol1v3.comparator.api.Checks.result(true, "opened");
-                        }
+                StringBuilder seen = new StringBuilder();
+                for (int turn = 0; turn < 2; turn++) {
+                    Object screen = openSettings();
+                    Object option = ((java.util.Map<?, ?>) Access.staticField("toni.sodiumoptionsapi.impl.legacy.LegacyOptionsBridge", "lastOptions"))
+                        .get(toni.sodiumoptionsmodcompat.SodiumOptionsModCompat.id(w[0], w[1]));
+                    if (option == null) return ol1v3.comparator.api.Checks.result(false, "no option " + w[1]);
+                    Integrations.Report report = report(w[0]);
+                    java.util.List<Object> before = values(report);
+                    Access.call(option, "setValue", !(Boolean) Access.call(option, "getValue"));
+                    if (!values(report).equals(before)) return ol1v3.comparator.api.Checks.result(false, "changed before Apply");
+                    Access.call(screen, "apply");
+                    java.util.List<Object> after = values(report);
+                    int changed = 0;
+                    for (int i = 0; i < before.size(); i++) {
+                        if (before.get(i).equals(after.get(i))) continue;
+                        changed++;
+                        seen.append(report.accesses().get(i).label).append(' ').append(before.get(i)).append(" -> ").append(after.get(i)).append("; ");
                     }
+                    if (changed != 1) return ol1v3.comparator.api.Checks.result(false, changed + " settings changed: " + seen);
                 }
-                return ol1v3.comparator.api.Checks.result(false, "no page of " + arg.trim() + " in Sodium's settings");
-            } catch (ReflectiveOperationException | LinkageError e) {
+                return ol1v3.comparator.api.Checks.result(true, seen.toString());
+            } catch (Throwable e) {
                 return ol1v3.comparator.api.Checks.result(false, e.toString());
             }
         });

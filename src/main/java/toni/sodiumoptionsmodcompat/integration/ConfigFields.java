@@ -2,6 +2,7 @@ package toni.sodiumoptionsmodcompat.integration;
 
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.IntFunction;
 import net.minecraft.network.chat.Component;
 
@@ -14,6 +15,7 @@ final class ConfigFields {
     private final String prefix;
     private final Access.Source<Object> config;
     private final Object defaults;
+    private Set<String> notEverywhere = Set.of();
 
     ConfigFields(Kit kit, String prefix, Access.Source<Object> config) {
         this.kit = kit;
@@ -33,6 +35,25 @@ final class ConfigFields {
         }
     }
 
+    /** Settings that the last releases of the mod don't have on every old Minecraft version: left out without a notice there. */
+    ConfigFields notEverywhere(String... fields) {
+        notEverywhere = Set.of(fields);
+        return this;
+    }
+
+    boolean has(String field) {
+        try {
+            Access.findField(config.get().getClass(), field);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private boolean leftOut(String field) {
+        return notEverywhere.contains(field) && !has(field);
+    }
+
     Component name(String key, String fallback) {
         return Kit.text(prefix + key, fallback);
     }
@@ -47,16 +68,19 @@ final class ConfigFields {
     }
 
     ConfigFields toggle(String field, String key, String fallback) {
+        if (leftOut(field)) return this;
         kit.toggle(id(field), name(key, fallback), tooltip(key, fallback), () -> Access.field(config, defaults, field));
         return this;
     }
 
     ConfigFields slider(String field, String key, String fallback, int min, int max, IntFunction<Component> format) {
+        if (leftOut(field)) return this;
         kit.slider(id(field), name(key, fallback), tooltip(key, fallback), min, max, 1, format, () -> Access.field(config, defaults, field));
         return this;
     }
 
     ConfigFields cycle(String field, String key, String fallback, Map<String, Component> names) {
+        if (leftOut(field)) return this;
         kit.cycle(id(field), name(key, fallback), tooltip(key, fallback), names, () -> Access.field(config, defaults, field));
         return this;
     }

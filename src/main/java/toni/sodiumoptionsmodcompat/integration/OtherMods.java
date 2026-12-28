@@ -11,6 +11,7 @@ final class OtherMods {
     }
 
     private static final String DFPS = "config.dynamic_fps.";
+    private static final String DFPS_MOD = "dynamic_fps.impl.DynamicFPSMod";
     private static final String DFPS_CONFIG = "dynamic_fps.impl.config.DynamicFPSConfig";
     /** The pages of the 1.x releases, plus the battery state Dynamic FPS added later. A state it does not have is skipped. */
     private static final String[] POWER_STATES = {"HOVERED", "UNFOCUSED", "INVISIBLE", "UNPLUGGED", "ABANDONED"};
@@ -28,11 +29,13 @@ final class OtherMods {
     }
 
     static void dynamicFps(Kit kit) throws Throwable {
-        Access.Source<Object> config = () -> Access.staticField(DFPS_CONFIG, "INSTANCE");
+        // the last Forge release for 1.16.5 (3.4) keeps its config in DynamicFPSMod and has no object with the defaults
+        boolean older = isOlderDynamicFps();
+        Access.Source<Object> config = older ? () -> Access.staticField(DFPS_MOD, "modConfig") : () -> Access.staticField(DFPS_CONFIG, "INSTANCE");
         if (config.get() == null) throw new IllegalStateException("Dynamic FPS has no config yet");
-        Object defaults = orNull(() -> Access.staticField(DFPS_CONFIG, "DEFAULTS"));
+        Object defaults = older ? null : orNull(() -> Access.staticField(DFPS_CONFIG, "DEFAULTS"));
         // onConfigChanged applies the settings and writes the config file
-        kit.onSave(() -> Access.callStatic("dynamic_fps.impl.DynamicFPSMod", "onConfigChanged"));
+        kit.onSave(() -> Access.callStatic(DFPS_MOD, "onConfigChanged"));
 
         kit.page("general", dfps("category.general", "General"));
         kit.group("enabled_section");
@@ -46,23 +49,35 @@ final class OtherMods {
         kit.slider("idle_time", dfps("idle_time", "Idle Timeout"),
             dfps("idle_time_tooltip", "Minutes without input until Dynamic FPS activates the Idle state while the game is focused."),
             0, 30, 1, value -> value <= 0 ? dfps("disabled", "Disabled") : toni.sodiumoptionsmodcompat.legacy.LegacyText.translatable(DFPS + "minutes", "%d Minute(s)", value),
-            () -> Access.methods(() -> Access.call(config.get(), "idle"), idleDefaults, "timeout", "setTimeout"));
+            () -> older ? Access.methods(config, null, "idleTime", "setIdleTime")
+                : Access.methods(() -> Access.call(config.get(), "idle"), idleDefaults, "timeout", "setTimeout"));
 
         Class<?> states = Class.forName("dynamic_fps.impl.PowerState");
-        int unlimited = orNull(() -> Access.staticField("dynamic_fps.impl.Constants", "NO_FRAME_RATE_LIMIT")) instanceof Integer limit ? limit : 260;
+        int unlimited = orNull(() -> Access.staticField("dynamic_fps.impl.Constants", "NO_FRAME_RATE_LIMIT")) instanceof Integer limit ? limit : older ? -1 : 260;
         for (String stateName : POWER_STATES) {
             Object state = null;
             for (Object constant : states.getEnumConstants()) {
                 if (((Enum<?>) constant).name().equals(stateName)) state = constant;
             }
             if (state == null) continue;
-            powerState(kit, config, defaults, state, stateName.toLowerCase(java.util.Locale.ROOT), unlimited);
+            Object powerState = state;
+            Object powerDefaults = older ? orNull(() -> Access.findMethod(Class.forName("dynamic_fps.impl.config.Config"), "getDefault", 1).invoke(null, powerState))
+                : defaults == null ? null : orNull(() -> Access.call(defaults, "get", powerState));
+            powerState(kit, config, powerDefaults, state, stateName.toLowerCase(java.util.Locale.ROOT), unlimited);
         }
     }
 
-    private static void powerState(Kit kit, Access.Source<Object> config, Object defaults, Object state, String name, int unlimited) {
+    private static boolean isOlderDynamicFps() throws ClassNotFoundException {
+        try {
+            Access.findField(Class.forName(DFPS_CONFIG), "INSTANCE");
+            return false;
+        } catch (NoSuchFieldException e) {
+            return true;
+        }
+    }
+
+    private static void powerState(Kit kit, Access.Source<Object> config, Object powerDefaults, Object state, String name, int unlimited) {
         Access.Source<Object> power = () -> Access.call(config.get(), "get", state);
-        Object powerDefaults = defaults == null ? null : orNull(() -> Access.call(defaults, "get", state));
         kit.page(name, dfps("category." + name, Kit.pretty(name)));
 
         kit.group(name + "_fps");
