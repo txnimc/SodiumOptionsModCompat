@@ -45,7 +45,7 @@ final class OtherMods {
         Object idleDefaults = defaults == null ? null : orNull(() -> Access.call(defaults, "idle"));
         kit.slider("idle_time", dfps("idle_time", "Idle Timeout"),
             dfps("idle_time_tooltip", "Minutes without input until Dynamic FPS activates the Idle state while the game is focused."),
-            0, 30, 1, value -> value <= 0 ? dfps("disabled", "Disabled") : Component.translatableWithFallback(DFPS + "minutes", "%d Minute(s)", value),
+            0, 30, 1, value -> value <= 0 ? dfps("disabled", "Disabled") : toni.sodiumoptionsmodcompat.legacy.LegacyText.translatable(DFPS + "minutes", "%d Minute(s)", value),
             () -> Access.methods(() -> Access.call(config.get(), "idle"), idleDefaults, "timeout", "setTimeout"));
 
         Class<?> states = Class.forName("dynamic_fps.impl.PowerState");

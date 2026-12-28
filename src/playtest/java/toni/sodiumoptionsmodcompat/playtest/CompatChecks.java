@@ -48,13 +48,6 @@ public final class CompatChecks {
                         });
                     }
                     // after that screen NeoForge goes to the title screen without the quick-play world: open it
-                    //? if >=1.21 {
-                    onTitle = screen instanceof net.minecraft.client.gui.screens.TitleScreen ? onTitle + 1 : 0;
-                    if (onTitle == 10) {
-                        toni.sodiumoptionsmodcompat.SodiumOptionsModCompat.LOG.info("[playtest] still on the title screen: opening the playtest world");
-                        minecraft.execute(() -> minecraft.createWorldOpenFlows().openWorld("playtest", () -> { }));
-                    }
-                    //?}
                 }
             } catch (InterruptedException ignored) {
                 // the game is closing

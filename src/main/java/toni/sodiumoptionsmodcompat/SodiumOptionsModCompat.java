@@ -17,11 +17,7 @@ public final class SodiumOptionsModCompat {
     }
 
     public static net.minecraft.resources.Identifier id(String namespace, String path) {
-        //? if >=1.21 {
-        return net.minecraft.resources.Identifier.fromNamespaceAndPath(namespace, path);
-        //?} else {
-        /*return new net.minecraft.resources.Identifier(namespace, path);
-        *///?}
+        return new net.minecraft.resources.Identifier(namespace, path);
     }
 
     public static void init(Platform platform) {

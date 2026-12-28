@@ -43,15 +43,6 @@ public final class Integrations {
     /** Adds the pages of {@code modId} when that mod is installed. The builder runs later, when Sodium builds its settings. */
     public static void register(String modId, String name, Builder builder) {
         if (!Platform.get().isModLoaded(modId)) return;
-        //? if >=1.21 {
-        // Official Sodium stops the game when two mods register settings under one mod id, so a mod that brings its
-        // own Sodium pages keeps them and gets none from here. (1.20.1 has no such API: nothing to collide with.)
-        if (Platform.get().hasOwnSodiumSettings(modId)) {
-            toni.sodiumoptionsmodcompat.SodiumOptionsModCompat.LOG.info("{} has its own pages in Sodium's settings: none added", name);
-            OWN_PAGES.add(modId);
-            return;
-        }
-        //?}
         add(modId, name, builder);
     }
 

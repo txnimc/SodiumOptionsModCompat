@@ -51,7 +51,7 @@ public final class Kit {
 
     /** The other mod's own translation when it (still) has the key, our English text otherwise. */
     public static Component text(String key, String fallback) {
-        return Component.translatableWithFallback(key, fallback);
+        return toni.sodiumoptionsmodcompat.legacy.LegacyText.translatable(key, fallback);
     }
 
     /** "LINES_AND_TEXTURE" as "Lines and texture": for values the other mod added after this was written. */
@@ -208,7 +208,7 @@ public final class Kit {
         if (!missing.isEmpty()) {
             Access.logOnce(modName + ": " + missing.size() + " settings are not shown: " + String.join(", ", missing), new IllegalStateException("changed in an update"));
             pages.get(pages.size() - 1).addOptionGroup(notice("unavailable",
-                Component.translatableWithFallback("sodium_options_mod_compat.missing", "%s settings unavailable", missing.size()),
+                toni.sodiumoptionsmodcompat.legacy.LegacyText.translatable("sodium_options_mod_compat.missing", "%s settings unavailable", missing.size()),
                 literalLines(modName + " changed these settings in an update, so they are not shown here until Sodium Options Mod Compat"
                     + " is updated. Everything else on these pages works, and so does " + modName + "'s own settings screen.", missing)));
         }
@@ -223,9 +223,9 @@ public final class Kit {
         accesses.clear();
         optionCount = 0;
         OptionPageBuilder errorPage = options.createOptionPage(id("error"))
-            .setName(Component.translatableWithFallback("sodium_options_mod_compat.error.page", "Unavailable"))
+            .setName(toni.sodiumoptionsmodcompat.legacy.LegacyText.translatable("sodium_options_mod_compat.error.page", "Unavailable"))
             .addOptionGroup(notice("error",
-                Component.translatableWithFallback("sodium_options_mod_compat.error", "Settings unavailable"),
+                toni.sodiumoptionsmodcompat.legacy.LegacyText.translatable("sodium_options_mod_compat.error", "Settings unavailable"),
                 Component.literal("Sodium Options Mod Compat could not read the settings of " + modName + ". " + modName
                     + " probably changed in an update. The game and " + modName + " still work, and you can use " + modName
                     + "'s own settings screen until Sodium Options Mod Compat is updated.\n\nDetails: " + error)));
